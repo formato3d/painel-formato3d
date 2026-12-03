@@ -54,11 +54,11 @@ canvas#prev{width:100%;height:auto;max-height:70vh;background:#0d0f13;border-rad
     <h3>1. Nomes</h3>
     <label class="col">
       Nomes (um por linha)
-      <textarea id="nomes" placeholder="Digite um nome por linha, de cima para baixo:&#10;o PRIMEIRO nome fica perto da estrela (topo)&#10;o ÚLTIMO nome fica na base da árvore (embaixo)">Maria
+      <textarea id="nomes" placeholder="Digite um nome por linha:&#10;o PRIMEIRO nome vira o galho mais curto, perto da estrela&#10;o ÚLTIMO nome vira o galho mais comprido">Maria
 João
 Ana</textarea>
     </label>
-    <div class="mut">A ordem importa: o nome de cima da lista vira o galho mais perto da estrela; o de baixo vira o galho mais largo, na base.</div>
+    <div class="mut">A ordem importa: o nome de cima da lista vira o galho mais curto (perto da estrela); o de baixo vira o galho mais comprido — os nomes ficam escritos na vertical, ao longo de cada galho, igual no modelo de referência.</div>
     <label>Símbolo ao lado do nome <select id="simbolo">
       <option value="">Nenhum</option>
       <option value="★">★ Estrela</option>
@@ -71,7 +71,7 @@ Ana</textarea>
 
   <div class="card novo">
     <h3>2. Tamanho final da peça <span class="tag">novo · não tem no site original</span></h3>
-    <div class="mut" style="margin-bottom:4px">Escolha o tamanho da árvore já impressa e montada, de ponta a ponta (estrela até a base). O desenho inteiro é reajustado para sair exatamente nesse tamanho.</div>
+    <div class="mut" style="margin-bottom:4px">Escolha o tamanho da peça já impressa e montada (o maior lado do desenho, da estrela até a ponta do galho mais comprido). O desenho inteiro é reajustado para sair exatamente nesse tamanho.</div>
     <div class="radiorow">
       <label><input type="radio" name="tam" value="150"> <b>15 cm</b><span class="mut">pequena</span></label>
       <label><input type="radio" name="tam" value="200" checked> <b>20 cm</b><span class="mut">média</span></label>
@@ -81,27 +81,25 @@ Ana</textarea>
 
   <div class="card">
     <h3>3. Formato e fonte</h3>
-    <label>Formato da base (pé da árvore) <select id="baseForma">
-      <option value="disco">Disco redondo</option>
-      <option value="hexagono">Hexagonal</option>
+    <label>Formato do topo <select id="topoForma">
       <option value="estrela">Estrela</option>
+      <option value="coracao">Coração</option>
+      <option value="bola">Bola</option>
     </select></label>
     <label>Fonte das letras <select id="fonte">
-      <option value="'Mountains of Christmas',cursive" selected>Natalina (manuscrita)</option>
-      <option value="'Baloo 2',sans-serif">Arredondada (moderna)</option>
+      <option value="'Baloo 2',sans-serif" selected>Arredondada e grossa (igual à referência)</option>
+      <option value="'Mountains of Christmas',cursive">Natalina (manuscrita)</option>
       <option value="Arial,sans-serif">Clássica (sem serifa)</option>
     </select></label>
-    <div class="check"><input type="checkbox" id="furo"> <label for="furo" style="margin:0">Furo para pendurar no topo (passar fio/cordão na estrela)</label></div>
+    <div class="check"><input type="checkbox" id="furo"> <label for="furo" style="margin:0">Furo para pendurar (passar fio/cordão no topo)</label></div>
   </div>
 
   <div class="card">
     <h3>4. Cores</h3>
-    <label>Cor das letras (nomes) <input type="color" id="corNome" value="#ffffff"></label>
-    <div class="check"><input type="checkbox" id="corAlternar"> <label for="corAlternar" style="margin:0">Alternar uma 2ª cor nas letras, nome sim nome não</label></div>
-    <label id="linhaCorAlt" style="display:none">Cor das letras (alternada) <input type="color" id="corNomeAlt" value="#ffd36a"></label>
-    <label>Cor dos galhos (onde o nome fica preso) <input type="color" id="corGalho" value="#1f7a3d"></label>
-    <label>Cor do tronco / base <input type="color" id="corBase" value="#6b3f23"></label>
-    <label>Cor da estrela <input type="color" id="corEstrela" value="#ffcc33"></label>
+    <label>Cor das letras/galhos (cor principal) <input type="color" id="corNome" value="#7a1a2b"></label>
+    <div class="check"><input type="checkbox" id="corAlternar" checked> <label for="corAlternar" style="margin:0">Alternar uma 2ª cor, galho sim galho não (igual na referência)</label></div>
+    <label id="linhaCorAlt">Cor das letras/galhos (alternada) <input type="color" id="corNomeAlt" value="#1f6b3d"></label>
+    <label>Cor do topo <input type="color" id="corEstrela" value="#d9a521"></label>
   </div>
 
   <div class="card">
@@ -381,11 +379,13 @@ function textoParaPoligonos(texto, fontFamily){
   const c = document.createElement('canvas');
   const cx = c.getContext('2d');
   cx.font = `700 ${fpx}px ${fontFamily}`;
+  try{ cx.letterSpacing = (-fpx*0.02) + 'px'; }catch(e){ /* navegador sem suporte: segue sem */ }
   const mw = cx.measureText(texto).width;
   const pad = fpx * 0.4;
   const W = Math.max(8, Math.ceil(mw + pad*2)), H = Math.max(8, Math.ceil(fpx*1.6));
   c.width = W; c.height = H;
   cx.font = `700 ${fpx}px ${fontFamily}`;
+  try{ cx.letterSpacing = (-fpx*0.02) + 'px'; }catch(e){ /* segue sem */ }
   cx.textBaseline = 'alphabetic';
   cx.fillStyle = '#000';
   cx.fillText(texto, pad, H*0.72);
@@ -405,36 +405,51 @@ function textoParaPoligonos(texto, fontFamily){
   return { polys: polys.map(P => ({ outer: center(P.outer), holes: P.holes.map(center) })), w: x1-x0, h: y1-y0 };
 }
 
-// reduz (ou aumenta, até um limite) um texto já rasterizado para caber numa caixa w×h
-function escalarParaCaber(tp, maxW, maxH){
-  const s = Math.min(maxW/Math.max(1,tp.w), maxH/Math.max(1,tp.h), 1.3);
-  return {
-    w: tp.w*s, h: tp.h*s,
-    polys: tp.polys.map(P => ({
-      outer: P.outer.map(([x,y]) => [x*s, y*s]),
-      holes: P.holes.map(h => h.map(([x,y]) => [x*s, y*s])),
-    })),
-  };
+// gira um ponto local (lx = através/largura do galho, ly = ao longo do galho, 0 = no pivô)
+// por um ângulo "ang" medido a partir de "para baixo" (ang=0 aponta pra baixo, ang>0 abre
+// pro lado direito, ang<0 pro lado esquerdo) e devolve o ponto já na posição global (pivô=0,0)
+function rodarGalho(lx, ly, ang){
+  const c = Math.cos(ang), s = Math.sin(ang);
+  return [ lx*c + ly*s, lx*s - ly*c ];
 }
 
-// silhueta da árvore: pinheiro "escalonado" numa única peça contínua (forma própria, não
-// copiada de nenhum modelo de terceiros) — cada andar é um pouco mais estreito que o de baixo
-function poligonoArvore(larguraAndares, alturaAndar, alturaApice){
-  const n = larguraAndares.length; // índice 0 = topo (mais estreito) ... n-1 = base (mais largo)
-  const direita = [];
-  let y = 0;
-  for(let i=n-1;i>=0;i--){
-    const w = larguraAndares[i]/2;
-    direita.push([w,y]);
-    y += alturaAndar;
-    direita.push([w,y]);
+// contorno de uma "cápsula" (barra com ponta arredondada) no referencial local do galho:
+// começa reta junto do pivô (y=0) e termina arredondada na ponta (y=comprimento)
+function capsulaPts(largura, comprimento){
+  const r = largura/2;
+  const pts = [[r,0],[r, comprimento-r]];
+  const segs = 16;
+  for(let k=1;k<segs;k++){
+    const a = (k/segs) * Math.PI;
+    pts.push([ r*Math.cos(a), (comprimento-r) + r*Math.sin(a) ]);
   }
-  const apiceW = Math.min(larguraAndares[0]/2*0.22, alturaAndar*0.5);
-  direita.push([apiceW, y]);
-  const topoY = y + alturaApice;
-  direita.push([0, topoY]);
-  const esquerda = direita.slice(0, direita.length-1).reverse().map(([x,yy]) => [-x, yy]);
-  return { outer: ensureCCW([...direita, ...esquerda]), topoY };
+  pts.push([-r, comprimento-r], [-r,0]);
+  return ensureCCW(pts);
+}
+
+// contorno de um coração (curva paramétrica clássica, forma própria/genérica — não vem de
+// nenhum modelo de terceiros), normalizado para caber num quadrado "tamanho" x "tamanho"
+function coracaoPts(tamanho){
+  const n = 48, pts = [];
+  for(let i=0;i<n;i++){
+    const t = (i/n) * Math.PI*2;
+    const x = 16*Math.pow(Math.sin(t), 3);
+    const y = 13*Math.cos(t) - 5*Math.cos(2*t) - 2*Math.cos(3*t) - Math.cos(4*t);
+    pts.push([x,y]);
+  }
+  let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;
+  pts.forEach(([x,y]) => { x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y); });
+  const s = tamanho / Math.max(x1-x0, y1-y0);
+  const ccx=(x0+x1)/2, ccy=(y0+y1)/2;
+  return ensureCCW(pts.map(([x,y]) => [(x-ccx)*s, (y-ccy)*s]));
+}
+
+// forma do topo da peça, escolhida pelo usuário
+function topoPts(forma, tamanho){
+  const r = tamanho/2;
+  if(forma === 'coracao') return coracaoPts(tamanho);
+  if(forma === 'bola') return ensureCCW(circuloPts(r, 40, true));
+  return estrelaPts(r, r*0.62, 5);
 }
 
 function circuloPts(r, n, ccw){
@@ -461,86 +476,111 @@ function estrelaPts(rOut, rIn, pontas){
 }
 
 // ---------- montagem completa ----------
-// Peça inteira é achatada (igual ao chaveiro): toda a silhueta da árvore — andares,
-// nomes, estrela e pé — vive no plano X/Y (que vira a frente da peça pendurada); o
-// eixo Z serve só para o relevo (poucos mm), nunca para o "tamanho" da árvore.
+// Peça inteira é achatada (igual ao chaveiro): todo o leque de galhos — barras, nomes e
+// topo — vive no plano X/Y (que vira a frente da peça pendurada); o eixo Z serve só para
+// o relevo (poucos mm), nunca para o "tamanho" da peça.
+//
+// Cada nome vira um "galho": uma barra comprida que sai de um pivô comum (perto do topo)
+// e se abre em leque — o primeiro nome da lista fica quase reto, pertinho do topo; cada
+// nome seguinte abre um pouco mais o ângulo (alternando lado a lado) e fica mais comprido,
+// até o último nome, que é o galho mais comprido, lá embaixo. O texto de cada nome fica
+// escrito ao longo do próprio galho, lido de baixo (pivô) pra cima (ponta).
 function montarEnfeite(p){
   const nomes = p.nomes.map(s => s.trim()).filter(Boolean);
   if(!nomes.length) throw new Error('Digite pelo menos um nome.');
   const n = nomes.length;
-  const TOP_SCALE = 0.55;             // andar do topo sai com ~55% da largura do andar da base
-  const TIER_H = REF_PX*0.80;         // altura (em Y) de cada andar
-  const PAD_W = 1.38, MIN_TIER_W = REF_PX*1.55;
-  const APEX_H = TIER_H*0.45;         // pontinha entre o último andar e a estrela
-  const STAR_GAP = REF_PX*0.10, STAR_OUTER = REF_PX*0.92, STAR_INNER = STAR_OUTER*0.42;
 
   // mm reais, fixos — independem do tamanho final escolhido (mesma lógica do chaveiro:
   // a espessura do relevo não cresce junto com o tamanho do desenho)
   const BASE_T_MM = 2.6, RELEVO_T_MM = 1.0;
 
-  // 1) largura de cada andar, já cabendo o texto do nome (de baixo/mais largo pra cima/mais estreito)
-  const tps = [];
-  const largs = new Array(n);
-  for(let i=n-1;i>=0;i--){
-    const taper = n===1 ? 1 : (TOP_SCALE + (1-TOP_SCALE)*(i/(n-1)));
-    const simbolo = p.simbolo ? (' '+p.simbolo) : '';
-    const tp = textoParaPoligonos(nomes[i]+simbolo, p.fonte);
-    tps[i] = tp;
-    const largTexto = tp ? tp.w : MIN_TIER_W*0.5;
-    largs[i] = Math.max(MIN_TIER_W, largTexto*PAD_W) * taper;
+  const PIVOT_GAP = REF_PX*0.16;   // vão entre o pivô e o início de cada galho (onde eles se cruzam)
+  const MIN_GROWTH = REF_PX*0.95; // cada galho tem que ficar visivelmente mais comprido que o anterior
+  const PAD_ALONG = 1.22;         // folga no comprimento do galho além do texto do nome
+  const PAD_ACROSS = 1.22;        // folga na largura/espessura do galho além da altura das letras
+  const TOPO_GAP = REF_PX*0.22;   // vão entre o pivô e o topo (estrela/coração/bola)
+
+  // 1) rasteriza o texto de cada nome (o último nome ganha o símbolo escolhido, junto dele)
+  const tps = nomes.map((nome, i) => {
+    const simbolo = (i === n-1 && p.simbolo) ? (' '+p.simbolo) : '';
+    return textoParaPoligonos(nome+simbolo, p.fonte);
+  });
+
+  // 2) espessura única pra todos os galhos, baseada na letra mais alta entre todos os nomes
+  const alturaMax = tps.reduce((m,tp) => Math.max(m, tp ? tp.h : 0), REF_PX*0.6);
+  const BAR_W = alturaMax * PAD_ACROSS;
+
+  // 3) comprimento de cada galho: acompanha a largura do texto, mas sempre estritamente
+  //    maior que o do galho anterior — o 1º nome digitado é sempre o mais curto (perto do
+  //    topo) e o último é sempre o mais comprido, não importa o tamanho de cada nome
+  const comprimentos = [];
+  let anterior = 0;
+  for(let i=0;i<n;i++){
+    const largTexto = tps[i] ? tps[i].w : BAR_W;
+    const bruto = PIVOT_GAP + largTexto*PAD_ALONG;
+    const comp = Math.max(bruto, anterior + MIN_GROWTH);
+    comprimentos.push(comp);
+    anterior = comp;
   }
 
-  // 2) silhueta única e contínua da árvore (andares escalonados) — uma peça só
-  const arvore = poligonoArvore(largs, TIER_H, APEX_H);
+  // 4) ângulo de cada galho: um leque só, aberto pra um lado só (feito de leque de mão
+  //    mesmo) — o 1º nome sai quase na vertical, pertinho da estrela, e cada nome seguinte
+  //    abre mais um pouco o ângulo (sempre pro mesmo lado), até o último, quase na horizontal
+  const ANGLE_START = -0.12;                        // 1º nome: quase reto, de leve inclinado
+  const ANGLE_SPAN = Math.min(1.95, 1.15 + n*0.14);  // abertura total do leque (rad), cresce um pouco com a qtde de nomes
+  const angulos = nomes.map((_, i) => n === 1 ? ANGLE_START : (ANGLE_START + (i/(n-1)) * ANGLE_SPAN));
 
-  const brutos = []; // {polys (unid., centrados em x=0), y0,y1 (faixa em Y, unid.), zmm0,zmm1 (mm reais), hex, name}
-  brutos.push({ polys: [{ outer: arvore.outer, holes: [] }], y0: 0, y1: arvore.topoY, zmm0: 0, zmm1: BASE_T_MM, hex: p.corGalho, name: 'Árvore (andares)' });
+  const brutos = []; // {polys (unid., não escalado ainda), hex, zmm0,zmm1 (mm reais), name}
 
-  // 3) pé/suporte — sob o andar mais largo (base), formato escolhido pelo usuário
-  const peTam = Math.max(largs[n-1]*0.34, MIN_TIER_W*0.4);
-  const pePts = poligonoBase(p.baseForma, peTam).map(([x,y]) => [x, y - peTam*0.38]);
-  brutos.push({ polys: [{ outer: ensureCCW(pePts), holes: [] }], y0: -peTam*0.88, y1: peTam*0.12, zmm0: 0, zmm1: BASE_T_MM, hex: p.corBase, name: 'Pé/suporte' });
+  // 5) cada galho: a barra (cápsula) + o nome em relevo por cima — se houver 2ª cor, o
+  //    nome sai na cor oposta à da barra (pra aparecer bem, mesmo numa peça de 1 filamento
+  //    só por galho); sem 2ª cor, tudo sai na cor principal mesmo
+  for(let i=0;i<n;i++){
+    const ang = angulos[i], comp = comprimentos[i];
+    const base = (p.corAlternar && (i % 2 === 1)) ? p.corNomeAlt : p.corNome;
+    const textoHex = p.corAlternar ? (base === p.corNome ? p.corNomeAlt : p.corNome) : base;
 
-  // 4) nome de cada andar, centralizado na faixa Y daquele andar
-  let y = 0;
-  for(let i=n-1;i>=0;i--){
+    const barraLocal = capsulaPts(BAR_W, comp);
+    const barraGlobal = ensureCCW(barraLocal.map(([lx,ly]) => rodarGalho(lx, ly, ang)));
+    brutos.push({ polys: [{ outer: barraGlobal, holes: [] }], hex: base, zmm0: 0, zmm1: BASE_T_MM, name: 'Galho: '+nomes[i] });
+
     const tp = tps[i];
-    const yCentro = y + TIER_H/2;
-    y += TIER_H;
-    if(!tp) continue;
-    const ajustado = escalarParaCaber(tp, largs[i]*0.80, TIER_H*0.58);
-    const posicionado = ajustado.polys.map(P => ({
-      outer: P.outer.map(([x,yy]) => [x, yy+yCentro]),
-      holes: P.holes.map(h => h.map(([x,yy]) => [x, yy+yCentro])),
-    }));
-    const cor = (p.corAlternar && (i%2===1)) ? p.corNomeAlt : p.corNome;
-    brutos.push({ polys: posicionado, y0: yCentro-ajustado.h/2, y1: yCentro+ajustado.h/2, zmm0: BASE_T_MM, zmm1: BASE_T_MM+RELEVO_T_MM, hex: cor, name: 'Nome: '+nomes[i] });
+    if(tp){
+      const deslocAlong = PIVOT_GAP + tp.w/2;
+      const polysGlobais = tp.polys.map(P => ({
+        outer: P.outer.map(([tx,ty]) => rodarGalho(ty, tx+deslocAlong, ang)),
+        holes: P.holes.map(hl => hl.map(([tx,ty]) => rodarGalho(ty, tx+deslocAlong, ang))),
+      }));
+      brutos.push({ polys: polysGlobais, hex: textoHex, zmm0: BASE_T_MM, zmm1: BASE_T_MM+RELEVO_T_MM, name: 'Nome: '+nomes[i] });
+    }
   }
 
-  // 5) estrela, acima da ponta da árvore
-  const starY0 = arvore.topoY + STAR_GAP;
-  const starYc = starY0 + STAR_OUTER;
-  const starPts = estrelaPts(STAR_OUTER, STAR_INNER, 5).map(([x,yy]) => [x, yy+starYc]);
-  brutos.push({ polys: [{ outer: starPts, holes: [] }], y0: starY0, y1: starYc+STAR_OUTER, zmm0: BASE_T_MM, zmm1: BASE_T_MM+RELEVO_T_MM, hex: p.corEstrela, name: 'Estrela', isStar: true, starCenterY: starYc });
+  // 6) topo (estrela/coração/bola, à escolha), logo acima do pivô — fora da área do leque
+  const topoTam = BAR_W * 1.9;
+  const topoCentroY = topoTam/2 + TOPO_GAP;
+  const topoGlobal = topoPts(p.topoForma, topoTam).map(([x,y]) => [x, y+topoCentroY]);
+  brutos.push({ polys: [{ outer: topoGlobal, holes: [] }], hex: p.corEstrela, zmm0: 0, zmm1: BASE_T_MM+RELEVO_T_MM, name: 'Topo', isTopo: true, topoCenterY: topoCentroY, topoRaio: topoTam/2 });
 
-  // 6) escala global: a faixa inteira em Y (pé até ponta da estrela) vira o "tamanho final"
-  let yMin=1e9, yMax=-1e9;
-  brutos.forEach(b => b.polys.forEach(P => [P.outer, ...P.holes].forEach(r => r.forEach(([,yy]) => { yMin=Math.min(yMin,yy); yMax=Math.max(yMax,yy); }))));
-  const alturaTotalUnid = yMax - yMin;
-  const escala = p.tamanhoFinalMM / alturaTotalUnid;
+  // 7) escala global: o maior lado do desenho inteiro (largura ou altura) vira o "tamanho final"
+  let xMin=1e9,xMax=-1e9,yMin=1e9,yMax=-1e9;
+  brutos.forEach(b => b.polys.forEach(P => [P.outer, ...P.holes].forEach(r => r.forEach(([x,y]) => { xMin=Math.min(xMin,x);xMax=Math.max(xMax,x);yMin=Math.min(yMin,y);yMax=Math.max(yMax,y); }))));
+  const maiorLado = Math.max(xMax-xMin, yMax-yMin);
+  const escala = p.tamanhoFinalMM / maiorLado;
+  const cx0 = (xMin+xMax)/2;
 
   const slotHex = [];
   const slotOf = h => { const H = h.toUpperCase(); let i = slotHex.indexOf(H); if(i < 0){ slotHex.push(H); i = slotHex.length-1; } return i+1; };
 
   const parts = brutos.map(b => {
     let polysEsc = b.polys.map(P => ({
-      outer: P.outer.map(([x,yy]) => [x*escala, (yy-yMin)*escala]),
-      holes: P.holes.map(h => h.map(([x,yy]) => [x*escala, (yy-yMin)*escala])),
+      outer: P.outer.map(([x,y]) => [(x-cx0)*escala, (y-yMin)*escala]),
+      holes: P.holes.map(h => h.map(([x,y]) => [(x-cx0)*escala, (y-yMin)*escala])),
     }));
-    if(b.isStar && p.furo){
-      const raioFuro = Math.min(1.6, STAR_INNER*escala*0.55);
-      const cyFuro = (b.starCenterY - yMin)*escala;
-      const furo = ensureCW(circuloPts(raioFuro, 24, true)).map(([x,yy]) => [x, yy+cyFuro]);
+    if(b.isTopo && p.furo){
+      const raioFuro = Math.min(1.6, b.topoRaio*escala*0.4);
+      const cxFuro = -cx0*escala;
+      const cyFuro = (b.topoCenterY - yMin)*escala;
+      const furo = ensureCW(circuloPts(raioFuro, 24, true)).map(([x,y]) => [x+cxFuro, y+cyFuro]);
       polysEsc = polysEsc.map(P => ({ outer: P.outer, holes: [...P.holes, furo] }));
     }
     const mesh = { v: [], t: [] };
@@ -564,11 +604,17 @@ function renderPrevia(res, canvas){
   const ordenado = res.parts.slice().sort((a,b) => a.z0-b.z0);
   ordenado.forEach(p => {
     ctx.fillStyle = p.hex;
+    // o relevo (nomes/símbolos, z0>0) ganha um contorno fino na prévia — assim o nome
+    // aparece sempre, mesmo quando sai na mesma cor da barra (peça de 1 filamento só)
+    const relevo = p.z0 > 0;
+    if(relevo){ ctx.strokeStyle = 'rgba(0,0,0,0.35)'; ctx.lineWidth = 1; }
     const v=p.mesh.v, t=p.mesh.t;
     for(let i=0;i<t.length;i+=3){
       const a=t[i]*3, b=t[i+1]*3, c=t[i+2]*3;
       const [ax,ay]=toPx(v[a],v[a+1]), [bx,by]=toPx(v[b],v[b+1]), [cx2,cy2]=toPx(v[c],v[c+1]);
-      ctx.beginPath(); ctx.moveTo(ax,ay); ctx.lineTo(bx,by); ctx.lineTo(cx2,cy2); ctx.closePath(); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(ax,ay); ctx.lineTo(bx,by); ctx.lineTo(cx2,cy2); ctx.closePath();
+      ctx.fill();
+      if(relevo) ctx.stroke();
     }
   });
 }
@@ -597,14 +643,12 @@ function lerParametros(){
     nomes: $('nomes').value.split('\n'),
     simbolo: $('simbolo').value,
     tamanhoFinalMM: +document.querySelector('input[name=tam]:checked').value,
-    baseForma: $('baseForma').value,
+    topoForma: $('topoForma').value,
     fonte: $('fonte').value,
     furo: $('furo').checked,
     corNome: $('corNome').value,
     corAlternar: $('corAlternar').checked,
     corNomeAlt: $('corNomeAlt').value,
-    corGalho: $('corGalho').value,
-    corBase: $('corBase').value,
     corEstrela: $('corEstrela').value,
   };
 }
